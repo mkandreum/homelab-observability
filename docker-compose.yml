@@ -2,15 +2,17 @@
 # OpenTelemetry Collector -> Prometheus -> Grafana
 # Deploy in Coolify as a "Docker Compose" resource from this Git repo.
 # Only Grafana is exposed (set its domain in the Coolify UI).
+#
+# Config files are baked into small custom images (see each folder's
+# Dockerfile) instead of bind-mounted: Coolify does not copy repo files
+# to the host path used for relative bind mounts.
 
 services:
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.166.0
-    command: ["--config=/etc/otelcol/config.yaml"]
+    build: ./otel-collector
     # root needed to read the Docker socket and host /proc
     user: "0:0"
     volumes:
-      - ./otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
       - /:/hostfs:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     expose:
@@ -20,12 +22,11 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:v3.16.0
+    build: ./prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
     volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     expose:
       - "9090"
@@ -34,13 +35,12 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:13.3.2
+    build: ./grafana
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set it in Coolify environment variables}
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
     expose:
       - "3000"

@@ -27,9 +27,10 @@ Infrastructure-as-code for my self-hosted PaaS (Coolify on Linux):
 | `ansible/playbook.yml` | Packages, timezone, unattended upgrades, fail2ban, SSH hardening, ufw, Docker check |
 | `ansible/inventory.ini` | Target hosts |
 | `docker-compose.yml` | Observability stack deployed by Coolify |
-| `otel-collector-config.yaml` | Receivers (hostmetrics, docker_stats, OTLP), processors and exporters |
-| `prometheus.yml` | Scrape configuration |
+| `otel-collector/config.yaml` | Receivers (hostmetrics, docker_stats, OTLP), processors and exporters |
+| `prometheus/prometheus.yml` | Scrape configuration |
 | `grafana/provisioning/` | Grafana datasource provisioned as code |
+| `*/Dockerfile` | Bake each config into a small image, so the stack works on any Docker host or PaaS without bind-mounting files |
 
 ## 1. Configure the server with Ansible
 
