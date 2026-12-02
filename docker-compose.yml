@@ -5,7 +5,7 @@
 
 services:
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.115.0
+    image: otel/opentelemetry-collector-contrib:0.166.0
     command: ["--config=/etc/otelcol/config.yaml"]
     # root needed to read the Docker socket and host /proc
     user: "0:0"
