@@ -312,7 +312,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 1,
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -342,7 +342,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "1 = Prometheus está leyendo métricas del OpenTelemetry Collector",
+      "description": "OK = Prometheus está leyendo métricas del OpenTelemetry Collector",
       "gridPos": {
         "h": 4,
         "w": 4,
@@ -373,7 +373,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 1,
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -390,7 +390,24 @@
                 "value": 1000000000.0
               }
             ]
-          }
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "OK",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "Caído",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ]
         },
         "overrides": []
       }
@@ -572,7 +589,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Lectura hacia arriba, escritura hacia abajo",
+      "description": "Lectura hacia arriba, escritura hacia abajo (sin dispositivos loop de snap)",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -585,7 +602,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (device) (rate(system_disk_io_bytes_total{direction=\"read\"}[$__rate_interval]))",
+          "expr": "sum by (device) (rate(system_disk_io_bytes_total{direction=\"read\",device!~\"loop.*|ram.*|sr.*\"}[$__rate_interval]))",
           "legendFormat": "{{device}} lectura",
           "refId": "A"
         },
@@ -594,7 +611,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "-sum by (device) (rate(system_disk_io_bytes_total{direction=\"write\"}[$__rate_interval]))",
+          "expr": "-sum by (device) (rate(system_disk_io_bytes_total{direction=\"write\",device!~\"loop.*|ram.*|sr.*\"}[$__rate_interval]))",
           "legendFormat": "{{device}} escritura",
           "refId": "B"
         }

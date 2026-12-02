@@ -8,6 +8,7 @@ from pathlib import Path
 
 DS = {"type": "prometheus", "uid": "prometheus"}
 FS = 'type=~"ext4|xfs|btrfs|zfs"'
+DISK = 'device!~"loop.*|ram.*|sr.*"'  # hide snap loop devices, ramdisks, CD-ROM
 RATE = "$__rate_interval"
 
 _next_id = 0
@@ -34,20 +35,28 @@ def row(title, y):
             "gridPos": {"h": 1, "w": 24, "x": 0, "y": y}, "panels": []}
 
 
-def stat(title, expr, unit, x, y, w=4, thresholds=(70, 85), desc=""):
-    return {
+def stat(title, expr, unit, x, y, w=4, thresholds=(70, 85), desc="", decimals=1, mappings=None):
+    panel = {
         "type": "stat", "title": title, "id": pid(), "datasource": DS, "description": desc,
         "gridPos": {"h": 4, "w": w, "x": x, "y": y},
         "targets": [target(expr)],
         "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "background",
                     "graphMode": "area", "textMode": "value"},
         "fieldConfig": {"defaults": {
-            "unit": unit, "decimals": 1,
+            "unit": unit, "decimals": decimals,
             "thresholds": {"mode": "absolute", "steps": [
                 {"color": "green", "value": None},
                 {"color": "orange", "value": thresholds[0]},
                 {"color": "red", "value": thresholds[1]}]}}, "overrides": []},
     }
+    if mappings:
+        panel["fieldConfig"]["defaults"]["mappings"] = mappings
+    return panel
+
+
+UP_MAPPING = [{"type": "value", "options": {
+    "1": {"text": "OK", "color": "green", "index": 0},
+    "0": {"text": "Caído", "color": "red", "index": 1}}}]
 
 
 def timeseries(title, targets, unit, x, y, w=12, h=8, stack=False, desc="", minv=None, maxv=None):
@@ -87,9 +96,10 @@ panels += [
     stat("Disco (más lleno)", f"max({DISK_PCT_BY_MOUNT})", "percent", 8, y, thresholds=(80, 90)),
     stat("Load average 1m", "max(system_cpu_load_average_1m)", "short", 12, y, thresholds=(4, 8)),
     stat("Contenedores", "count(container_cpu_utilization_ratio)", "short", 16, y,
-         thresholds=(1e9, 1e9), desc="Contenedores en ejecución que reporta docker_stats"),
+         thresholds=(1e9, 1e9), decimals=0, desc="Contenedores en ejecución que reporta docker_stats"),
     stat("Collector", 'up{job="otel-collector"}', "short", 20, y, thresholds=(1e9, 1e9),
-         desc="1 = Prometheus está leyendo métricas del OpenTelemetry Collector"),
+         decimals=0, mappings=UP_MAPPING,
+         desc="OK = Prometheus está leyendo métricas del OpenTelemetry Collector"),
 ]
 y += 4
 
@@ -108,11 +118,11 @@ panels += [
     timeseries("Uso de disco por punto de montaje (%)", [target(DISK_PCT_BY_MOUNT, "{{mountpoint}}")],
                "percent", 0, y, minv=0, maxv=100),
     timeseries("E/S de disco", [
-        target(f'sum by (device) (rate(system_disk_io_bytes_total{{direction="read"}}[{RATE}]))',
+        target(f'sum by (device) (rate(system_disk_io_bytes_total{{direction="read",{DISK}}}[{RATE}]))',
                "{{device}} lectura", "A"),
-        target(f'-sum by (device) (rate(system_disk_io_bytes_total{{direction="write"}}[{RATE}]))',
+        target(f'-sum by (device) (rate(system_disk_io_bytes_total{{direction="write",{DISK}}}[{RATE}]))',
                "{{device}} escritura", "B")],
-        "Bps", 12, y, desc="Lectura hacia arriba, escritura hacia abajo"),
+        "Bps", 12, y, desc="Lectura hacia arriba, escritura hacia abajo (sin dispositivos loop de snap)"),
 ]
 y += 8
 
