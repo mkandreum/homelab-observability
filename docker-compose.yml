@@ -12,6 +12,9 @@ services:
     build: ./otel-collector
     # root needed to read the Docker socket and host /proc
     user: "0:0"
+    environment:
+      # Real server name in metrics (set HOST_NAME in Coolify, optional)
+      - OTEL_RESOURCE_ATTRIBUTES=host.name=${HOST_NAME:-coolify-host}
     volumes:
       - /:/hostfs:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro

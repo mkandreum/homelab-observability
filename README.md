@@ -29,7 +29,8 @@ Infrastructure-as-code for my self-hosted PaaS (Coolify on Linux):
 | `docker-compose.yml` | Observability stack deployed by Coolify |
 | `otel-collector/config.yaml` | Receivers (hostmetrics, docker_stats, OTLP), processors and exporters |
 | `prometheus/prometheus.yml` | Scrape configuration |
-| `grafana/provisioning/` | Grafana datasource provisioned as code |
+| `grafana/provisioning/` | Grafana datasource and dashboards provisioned as code |
+| `grafana/build_dashboard.py` | Generates the overview dashboard JSON (CPU, memory, disk, I/O, top containers) |
 | `*/Dockerfile` | Bake each config into a small image, so the stack works on any Docker host or PaaS without bind-mounting files |
 
 ## 1. Configure the server with Ansible
@@ -44,7 +45,7 @@ ansible-playbook playbook.yml                  # apply
 ## 2. Deploy the observability stack with Coolify
 
 1. Coolify → **New Resource** → **Public/Private Repository** → this repo, build pack **Docker Compose**.
-2. Environment variables → add `GRAFANA_ADMIN_PASSWORD`.
+2. Environment variables → add `GRAFANA_ADMIN_PASSWORD` (and optionally `HOST_NAME`, the server name shown in metrics).
 3. Set a domain for the **grafana** service only (e.g. `https://grafana.example.com`).
 4. Deploy. Enable **Auto Deploy** so every push redeploys the stack.
 
@@ -59,7 +60,7 @@ OTEL_SERVICE_NAME=my-app
 
 ## Roadmap
 
-- [ ] Grafana dashboards as code (JSON provisioning)
+- [x] Grafana dashboards as code (JSON provisioning)
 - [ ] Alert rules (disk > 85 %, container restarts)
 - [ ] Logs pipeline with Loki
 - [ ] Traces backend with Tempo

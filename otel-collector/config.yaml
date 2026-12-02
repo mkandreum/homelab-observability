@@ -30,8 +30,11 @@ processors:
     check_interval: 5s
     limit_percentage: 80
     spike_limit_percentage: 25
+  # env first: OTEL_RESOURCE_ATTRIBUTES=host.name=... overrides the
+  # container ID that the system detector would report inside Docker
   resourcedetection:
-    detectors: [system]
+    detectors: [env, system]
+    override: false
 
 exporters:
   prometheus:
