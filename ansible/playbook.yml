@@ -1,0 +1,104 @@
+---
+# Baseline configuration for a Coolify host (Ubuntu/Debian).
+# Run a dry-run first:   ansible-playbook playbook.yml --check --diff
+# Then apply:            ansible-playbook playbook.yml
+# Firewall only:         ansible-playbook playbook.yml --tags firewall
+
+- name: Baseline configuration for Coolify server
+  hosts: coolify
+  become: true
+
+  vars:
+    timezone: Europe/Madrid
+    base_packages:
+      - curl
+      - htop
+      - git
+      - jq
+      - fail2ban
+      - unattended-upgrades
+      - ufw
+    # Ports Coolify needs: SSH, HTTP/HTTPS (Traefik), dashboard and realtime
+    allowed_tcp_ports:
+      - 22
+      - 80
+      - 443
+      - 8000
+      - 6001
+      - 6002
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      tags: [packages]
+
+    - name: Install base packages
+      ansible.builtin.apt:
+        name: "{{ base_packages }}"
+        state: present
+      tags: [packages]
+
+    - name: Set timezone
+      community.general.timezone:
+        name: "{{ timezone }}"
+      tags: [system]
+
+    - name: Enable automatic security updates
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        mode: "0644"
+      tags: [security]
+
+    - name: Ensure fail2ban is running
+      ansible.builtin.service:
+        name: fail2ban
+        state: started
+        enabled: true
+      tags: [security]
+
+    - name: Disable SSH password authentication
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^#?PasswordAuthentication'
+        line: 'PasswordAuthentication no'
+        validate: 'sshd -t -f %s'
+      notify: Restart ssh
+      tags: [security, ssh]
+
+    # Allow ports BEFORE enabling ufw so SSH is never cut off
+    - name: Allow required TCP ports
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop: "{{ allowed_tcp_ports }}"
+      tags: [firewall]
+
+    - name: Enable ufw with default deny incoming
+      community.general.ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
+      tags: [firewall]
+
+    - name: Check Docker is running (required by Coolify)
+      ansible.builtin.service_facts:
+      tags: [checks]
+
+    - name: Fail if Docker is not running
+      ansible.builtin.assert:
+        that: ansible_facts.services['docker.service'].state == 'running'
+        fail_msg: "Docker is not running - Coolify will not work"
+        success_msg: "Docker is running"
+      tags: [checks]
+
+  handlers:
+    - name: Restart ssh
+      ansible.builtin.service:
+        name: ssh
+        state: restarted
